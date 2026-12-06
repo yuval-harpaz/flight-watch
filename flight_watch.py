@@ -184,6 +184,12 @@ FLEW_BACK_NM = 50  # ... nor had it flown back this far toward where it came fro
 LANDED_LOW_ALT = 5000  # ... or last heard descending below this near its own destination (was_landing)
 AMM_LOCAL_NM, AMM_LOCAL_S = 40, 1200  # around_amman: within 40 nm of Amman for 20 min
 HOLDING_LOCAL_ALT = 10000  # circling lower with no route is training, not holding (check_holding)
+TURN_LOOP_S = 360  # within TURN_LOOP_NM of its own destination a reversal's new track must hold this long before it is
+#                    reported: a holding pattern's outbound leg holds its track for minutes, then turns back (6 Dec 2026:
+#                    18 course reversals on Telegram, mostly TLV arrivals 40-90 nm NW onto a hold's outbound leg, reported
+#                    after 120 s, most with an OFF_COURSE beside them; LX252 flew ~5 min outbound at FL230, 89 nm out).
+#                    Not elsewhere: AA77, UA93, QX2059 would turn back 4 min later
+TURN_LOOP_NM = 150
 HOLDING_LANDING_ALT = 3000  # circling that reaches its period descending below this is a landing approach
 # airlines that fly scheduled flights only, many on numbers the route data lacks and off the TLV board (Haifa's own):
 # their low circling with no route is holding, not training (HFA762, 6 Dec 2026)
@@ -3938,16 +3944,19 @@ class Monitor:
         if stop:
             return f"a stop at {stop}"  # an arrival coming down on its way, in time for a stop (IB1873 at Athens, 14 Nov 2026)
         if done:
-            if (t.takeoff and t.takeoff_pos and s.t - t.takeoff <= CLIMB_OUT_S + a.turn_confirm
-                    and (s.vrate or 0) >= 500 and s.track is not None):
+            # climbing: now, or 1,000 ft since the turn began (reported TURN_LOOP_S after it, it may have levelled off)
+            low = min((x.alt for x in t.samples if x.t >= began and x.alt is not None and not x.on_ground), default=None)
+            climbing = (s.vrate or 0) >= 500 or (low is not None and s.alt is not None and s.alt - low >= 1000)
+            if (t.takeoff and t.takeoff_pos and s.t - t.takeoff <= CLIMB_OUT_S + a.turn_confirm + TURN_LOOP_S
+                    and climbing and s.track is not None):
                 lat0, lon0 = t.takeoff_pos
                 origin = self.own_airport_near(t, Sample(s.t, lat0, lon0, None, None, None, None, True), near)
                 if origin and heading_diff(s.track, bearing(s.lat, s.lon, lat0, lon0)) > 90:
                     return f"climbing out of {origin}"  # seen taking off at its own origin far away, any height, its new
                     #   track not back toward it: UA167 (EWR -> TLV, B789) 176 -> 93 deg from 23,000 ft, reported at FL255
                     #   ~55 nm SE of Newark onto its way over the Atlantic (17 Nov 2026). A turn back is still reported
-            if (t.rose_home and t.takeoff and s.t - t.takeoff <= CLIMB_OUT_S + a.turn_confirm
-                    and (s.vrate or 0) >= 500 and not t.sched
+            if (t.rose_home and t.takeoff and s.t - t.takeoff <= CLIMB_OUT_S + a.turn_confirm + TURN_LOOP_S
+                    and climbing and not t.sched
                     and not (t.callsign and self.routes.get(t.callsign, (0, None))[1])
                     and heading_diff(s.track, bearing(s.lat, s.lon, a.lat, a.lon)) > 90):
                 return f"climbing out of {a.airport}"  # nothing names its ends, any height, its new track not back
@@ -4003,8 +4012,9 @@ class Monitor:
         return None
 
     def confirm_turn(self, t: Track) -> None:
-        """A reversal is reported once the new heading has held for --turn-confirm s; dropped if it
-        turns back (S-turn) or keeps circling (holding). A flight that alerted meanwhile: at once."""
+        """A reversal is reported once the new heading has held (--turn-confirm s) and has gone on for TURN_LOOP_S
+        without turning back; dropped if it turns back (S-turn, the second turn of a holding pattern) or keeps
+        circling. A flight that alerted meanwhile: at once."""
         a, s, p = self.args, t.last, t.pending_turn
         held = [x for x in t.samples if x.t >= s.t - a.turn_confirm and x.track is not None]
         if self.hot(t):
@@ -4016,8 +4026,11 @@ class Monitor:
         elif heading_diff(s.track, p["from"]) < a.turn:
             t.pending_turn, t.turn_ref = None, (p["from"], s.t + 600)
             log.debug("%s turned back, not a reversal (%s)", t.label(), p["msg"])
-        elif (s.t - p["t"] >= a.turn_confirm and held and held[0].t <= s.t - a.turn_confirm * 0.8
-              and all(heading_diff(x.track, s.track) <= 20 for x in held)):
+        elif p.get("held") or (s.t - p["t"] >= a.turn_confirm and held and held[0].t <= s.t - a.turn_confirm * 0.8
+                               and all(heading_diff(x.track, s.track) <= 20 for x in held)):
+            p.setdefault("held", held[0].t if held else s.t)
+            if s.t - p["held"] < TURN_LOOP_S and self.near_destination(t, s, TURN_LOOP_NM):
+                return  # held, but a holding pattern's outbound leg holds too: wait for its turn back
             t.pending_turn = None
             dest = self.turned_to_destination(t) or self.turned_nearer_destination(t, p["from"])
             if dest:  # MEA312 Beirut - Amman, 16 Oct 2026: east past Damascus, then south to Amman
@@ -4027,7 +4040,7 @@ class Monitor:
             if place:
                 log.info("%s turn completed near %s, not alerted (%s)", t.label(), place, p["msg"])
                 return
-            self.alert(t, "COURSE_CHANGE", f"{p['msg']}; new track {s.track:.0f} held {a.turn_confirm:.0f}s")
+            self.alert(t, "COURSE_CHANGE", f"{p['msg']}; new track {s.track:.0f} held {s.t - p['held']:.0f}s")
         elif s.t - p["t"] > 600:
             t.pending_turn = None  # neither: no clear reversal
 
@@ -5039,6 +5052,18 @@ class Monitor:
         if not start or self.hot(t) or self.in_emergency(t) or haversine_nm(s.lat, s.lon, dest[1], dest[2]) <= AWAY_CLIMB_NM:
             return False
         return s.t > start + haversine_nm(self.args.lat, self.args.lon, dest[1], dest[2]) / STOP_KT * 3600 + LEG_OVER_S
+
+    def near_destination(self, t: Track, s: Sample, nm: float) -> str | None:
+        """The flight's own destination when within `nm` of it: our airport for an arrival (board, route data), a
+        departure's destination, or the end of its route it is learned to fly toward."""
+        a = self.args
+        if self.arriving(t) and not t.rose_home:
+            return a.airport if self.dist(s) <= nm else None
+        dest = self.destination(t)
+        if not dest and t.route_dir:
+            ends = self.route_ends(t)
+            dest = (ends[-1] if t.route_dir > 0 else ends[0]) if len(ends) == 2 else None
+        return dest[0] if dest and haversine_nm(s.lat, s.lon, dest[1], dest[2]) <= nm else None
 
     def own_airport_near(self, t: Track, s: Sample, nm: float) -> str | None:
         """Its own origin or destination (board, route data) within `nm`, not our airport (the region's airports have

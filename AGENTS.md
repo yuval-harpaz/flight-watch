@@ -584,6 +584,12 @@ new page with the old script failed ("FB.blocked is not a function"); a test fai
   (circling). Circling is never a reversal, also when hot. OFF_COURSE / TURNING_BACK wait while a
   turn is pending and skip circling (the outbound half of an orbit flies away from TLV), unless hot.
   Cost: a real reversal on a flight that has not alerted yet is reported ~2 min later.
+  Within `TURN_LOOP_NM` (150) of its own destination (`near_destination`: our airport for an arrival, a departure's, the
+  learned end of a route) the new track must hold `TURN_LOOP_S` (6 min), and OFF_COURSE / TURNING_BACK wait with it (6 Dec
+  2026, the owner: wait and see whether it turns into a loop): 18 course reversals on Telegram that evening, mostly TLV arrivals
+  40-90 nm NW turning onto a hold's outbound leg, most with an OFF_COURSE beside them; LX252 flew ~5 min outbound at FL230 89 nm
+  out. Not elsewhere: AA77, UA93 and QX2059 would turn back 4 min later. Cost: a real reversal or turn-away near the flight's
+  destination, not hot, is reported ~4 min later; an outbound leg longer than 6 min still alerts.
   Nor below FL250 within `OWN_TURN_NM` (50) of the flight's own origin / destination far away (`own_airport_near`: board,
   route data; 19 Oct 2026: ELY552 out of Sofia, ELY386 / ISR362 out of Rome, ELY318 out of Heathrow, SWR5MP into Zurich,
   WMT3PH into Milan; 35 nm until 31 Oct 2026: THY6DW onto Istanbul's arrival 35.4 nm out. Not our airport: the region's

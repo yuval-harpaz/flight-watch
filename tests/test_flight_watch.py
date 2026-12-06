@@ -772,6 +772,22 @@ class HoldingTests(unittest.TestCase):
             flight="BBG251", r="9H-SHO", t="B738")
         self.assertEqual(kinds(alerts), [])
 
+    def test_hold_entry_with_a_long_outbound_leg_is_quiet(self):
+        """6 Dec 2026: 18 course reversals on Telegram, mostly TLV arrivals 40-90 nm NW at FL100-230 turning onto a
+        hold's outbound leg (LY872 129 -> 200 deg, then "flying away from its destination" heading 315), reported once
+        the new track held 2 min. Now a reversal waits TURN_LOOP_S from its start: the turn back inbound drops it."""
+        got = {}
+        for loop_s in (0, fw.TURN_LOOP_S):
+            mon, feed, clock, alerts = with_board([board_row("LY", "872", "A", local_time(Clock(), 1), "FRA")])
+            tracks = ([135] * 8 + [135 + 12 * i for i in range(1, 16)] + [315] * 15  # out, away from TLV (150 s)
+                      + [315 + 12 * i for i in range(1, 16)] + [135] * 30)           # and back in
+            with mock.patch.object(fw, "TURN_LOOP_S", loop_s):
+                fly(mon, feed, clock, "4d2872", path(32.45, 33.95, tracks, [12000] * len(tracks), gs=280),
+                    flight="ELY872", r="4X-EKO", t="B738")
+            got[loop_s] = kinds(alerts)
+        self.assertEqual(got[fw.TURN_LOOP_S], [])
+        self.assertIn("COURSE_CHANGE", got[0])  # (as sent before)
+
     def test_airliner_holding_unusually_long(self):
         mon, feed, clock, alerts = make(["--no-routes"])
         fly(mon, feed, clock, "4a0483", racetrack(17), flight="ISR724")  # 68 min
@@ -1586,7 +1602,7 @@ class DestinationTests(unittest.TestCase):
     def test_off_course_repeats_every_repeat_minutes(self):
         """A persisting condition: once, then every --repeat-minutes (30), not every --cooldown (5)."""
         mon, feed, clock, alerts = with_board([board_row("LY", "26", "A", local_time(mon_clock(), 1), "EWR")])
-        tracks = [80] * 6 + [80 + 15 * i for i in range(1, 13)] + [260] * 200  # ~36 min heading away
+        tracks = [80] * 6 + [80 + 15 * i for i in range(1, 13)] + [260] * 230  # ~40 min heading away (the first waits TURN_LOOP_S: within TURN_LOOP_NM)
         fly(mon, feed, clock, "738026", path(32.3, 33.0, tracks, [30000] * len(tracks)), flight="ELY026",
             r="4X-ECA")
         self.assertEqual(kinds(alerts).count("OFF_COURSE"), 2, kinds(alerts))
@@ -2938,7 +2954,7 @@ class Run18OctTests(unittest.TestCase):
             feed.files["airports/schema-01/H/HE.csv"] = feed.files["airports/schema-01/H/HE.csv"].replace(
                 "32.60,30.00", "33.30,32.60")  # (moved into our circle)
             start = fw.destination(33.30, 32.60, 90, nm + 20 * 300 / 3600 * 10 + 2)
-            tracks = [270] * 20 + [270 + 15 * i for i in range(1, 7)] + [0] * 18
+            tracks = [270] * 20 + [270 + 15 * i for i in range(1, 7)] + [0] * 38  # (near its destination: TURN_LOOP_S)
             fly(mon, feed, clock, "740111", path(*start, tracks, [20000 - 150 * i for i in range(len(tracks))], gs=300),
                 flight="RJA111", r="JY-AYA", t="A320")
             got[nm] = "COURSE_CHANGE" in kinds(alerts, "740111")
@@ -3633,7 +3649,7 @@ class FarEndTests(unittest.TestCase):
             fly(mon, feed, clock, "503cc0", path(*tlv, [10] * 6, [1500 + 800 * i for i in range(6)], gs=180), **ident)
             clock.t += 3 * 3600
             step = (final - 80) / 12
-            tracks = [80] * 6 + [80 + step * i for i in range(1, 13)] + [final] * 16
+            tracks = [80] * 6 + [80 + step * i for i in range(1, 13)] + [final] * 36  # (near its destination: TURN_LOOP_S)
             fly(mon, feed, clock, "503cc0", path(42.6, 44.7, tracks, [17000 - 50 * i for i in range(len(tracks))],
                                                  gs=300), local=False, **ident)
             self.assertEqual("COURSE_CHANGE" in kinds(alerts, "503cc0"), expect, final)
