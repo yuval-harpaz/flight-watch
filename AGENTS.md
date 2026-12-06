@@ -645,7 +645,9 @@ new page with the old script failed ("FB.blocked is not a function"); a test fai
   aircraft and non-airline traffic orbit as their job (tankers, patrols, training) and are silent, and so is
   circling below `HOLDING_LOCAL_ALT` (10,000 ft) with no board row nor route (circuits, training: RJA017, A321
   JY-AYV, 18 Oct 2026, 4,300 ft 15 nm east of Amman 2 h after taking off there; a flight that can't land is a
-  scheduled one, holding higher). Nor circling that reaches its period descending below `HOLDING_LANDING_ALT`
+  scheduled one, holding higher). Not for Air Haifa (`SCHEDULED_ONLY`; 6 Dec 2026, the owner): HFA762 (4X-IHD, AT76), no board row
+  (Haifa's flights are not on TLV's board; the IAA's Haifa board is behind reCAPTCHA) nor route, circled 60 min at ~2,900 ft and was
+  "training". Cost: an Air Haifa training flight circling low alerts. Nor circling that reaches its period descending below `HOLDING_LANDING_ALT`
   (3,000 ft): the approach (FR6789 "circling for 30 min ... at 275 ft" on final at Venice, squawk replay). Descending means
   its rate, or 500 ft lost in the 2 min before (9 Nov 2026 nightly review): ETD5SM held over Jerusalem at 9,850 ft and at its
   30-min mark was level at 2,475 ft intercepting the glide slope 11 nm from TLV - on Telegram. Cost: none expected; a hold

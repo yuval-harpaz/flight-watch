@@ -3052,6 +3052,14 @@ class Run18OctTests(unittest.TestCase):
             r="JY-AYV", t="A321")
         self.assertNotIn("HOLDING", kinds(alerts))
 
+    def test_air_haifa_circling_low_with_no_route_is_holding(self):
+        """HFA762 (4X-IHD, AT76): no board row (Haifa's flights are not on TLV's) nor route, circled 60 min at ~2,900 ft
+        and was taken for training (6 Dec 2026). Air Haifa flies scheduled flights only."""
+        mon, feed, clock, alerts = make(["--no-routes"])
+        fly(mon, feed, clock, "739603", racetrack(10, start=(32.9, 34.8), alt=2925, gs=180), flight="HFA762",
+            r="4X-IHD", t="AT76")
+        self.assertIn("HOLDING", kinds(alerts))
+
     def test_military_trainer_sends_one_fall_at_most(self):
         """CHLE1B (PC21, Jordan): 15 alerts in 31 min of aerobatics, falling up to -16,000 ft/min. Only logged, but for
         one fall in QUIET_FALL_S."""

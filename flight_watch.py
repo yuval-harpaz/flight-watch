@@ -185,6 +185,9 @@ LANDED_LOW_ALT = 5000  # ... or last heard descending below this near its own de
 AMM_LOCAL_NM, AMM_LOCAL_S = 40, 1200  # around_amman: within 40 nm of Amman for 20 min
 HOLDING_LOCAL_ALT = 10000  # circling lower with no route is training, not holding (check_holding)
 HOLDING_LANDING_ALT = 3000  # circling that reaches its period descending below this is a landing approach
+# airlines that fly scheduled flights only, many on numbers the route data lacks and off the TLV board (Haifa's own):
+# their low circling with no route is holding, not training (HFA762, 6 Dec 2026)
+SCHEDULED_ONLY = {"HFA"}
 # Restarts (the 03:00 UTC one, the dashboard's) keep each aircraft's leg in --state: KL463 climbing out of its stop at
 # Bucharest was a "course reversal" (its take-off unseen), BZ131 landing at Rome, its origin, a DIVERSION (where it came
 # from unseen), both after the restart of 24 Oct 2026 21:45 IDT
@@ -4548,14 +4551,16 @@ class Monitor:
                 # at 275 ft" on short final at Venice, in the AeroSignals squawk replay). Or level a moment on the way
                 # down (500 ft lost in 2 min): ETD5SM held over Jerusalem at 9,850 ft, then at the period was level at
                 # 2,475 ft intercepting the glide slope 11 nm from TLV - "circling for 30 min" on Telegram (8 Nov 2026)
-                log.info("%s circled %.0f min, now descending through %s ft: landing - not alerted as holding",
-                         t.label(), minutes, s.alt)
+                log.info("%s circled %.0f min, now descending through %s ft at %.4f,%.4f: landing - not alerted as "
+                         "holding", t.label(), minutes, s.alt, s.lat, s.lon)
                 return
-            if (s.alt or 0) < HOLDING_LOCAL_ALT and not t.sched and not self.routes.get(t.callsign, (0, None))[1]:
+            if ((s.alt or 0) < HOLDING_LOCAL_ALT and not t.sched and not self.routes.get(t.callsign, (0, None))[1]
+                    and (t.callsign or "")[:3] not in SCHEDULED_ONLY):
                 # no route and low: circuits / training (RJA017 at 4,300 ft near Amman, 18 Oct 2026); a
-                # flight that can't land is a scheduled one, holding higher
-                log.info("%s circling for %.0f min within ~%.0f nm at %s ft with no route - training / "
-                         "circuits, not alerted", t.label(), minutes, radius, s.alt)
+                # flight that can't land is a scheduled one, holding higher. Not Air Haifa: HFA762 (4X-IHD, AT76),
+                # no board row (Haifa's flights are not on TLV's) nor route, circled 60 min at ~2,900 ft (6 Dec 2026)
+                log.info("%s circling for %.0f min within ~%.0f nm at %s ft at %.4f,%.4f with no route - training / "
+                         "circuits, not alerted", t.label(), minutes, radius, s.alt, s.lat, s.lon)
                 return
             self.alert(t, "HOLDING", f"circling for {minutes:.0f} min within ~{radius:.0f} nm at {s.alt} ft "
                        f"({self.dist(s):.0f} nm from {a.airport})", severity=minutes, force=True)
