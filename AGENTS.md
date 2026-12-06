@@ -218,6 +218,17 @@ new page with the old script failed ("FB.blocked is not a function"); a test fai
   for it, due within `TAIL_ETA_S` (90 min; `tail_match`): that flight (`t.sched`), not learned (Wizz's callsigns change daily). Not when this leg took off more than `DIVERTED_NM` from the board's origin (26 Nov 2026): 9H-WDN, named for W61559 WAW -> TLV, flew Warsaw - Tallinn - Warsaw; out of Tallinn heading 180 deg it was "toward TLV" (2.7 h late at 450 kt, inside the 3 h then allowed) and its landing back at Warsaw a DIVERSION on Telegram, while W61559 landed at TLV on another aircraft. Route data listing its callsign elsewhere is not used (Wizz reuses callsigns daily): on 26 Nov, of 11 aircraft named, 9 were right, 5 matched, and the other 4 were left alone for it (WMT389 listed LIMJ-LATI, WZZ2SQ, WZZ314, WUK79). Such a find logs "found as <cs> (aviationstack's aircraft)", counted by `tools/callsign_coverage.py`. Its
   earlier legs of the day are left alone, unchecked. Cost: an aircraft swap after 02:00 UTC is not seen (the wrong hex never matches).
   The other misses are left to `learn_at_home` (airlines that keep their callsigns).
+- **AeroDataBox** through api.market (`APIMARKETKEY`; tried 6 Dec 2026, a one-week trial of 400 units, not built in: the owner may
+  get the same from the private feeder). `GET https://prod.api.market/api/v1/aedbx/aerodatabox/flights/airports/icao/<ICAO>/<from>/<to>`
+  (local `YYYY-MM-DDTHH:mm`, 12 h per call answered; `direction=Both&withLeg=true&withCodeshared=false`), header `x-api-market-key`
+  (`x-magicapi-key` sent too, not tested which one counts), 2 units a call (TIER 2), 1 request/s. Each flight: `number`, `callSign`, `status`,
+  `aircraft.reg` / `modeS` (hex) / `model`, airline IATA / ICAO, scheduled / revised / runway times. TLV 10:00-22:00 of 6 Dec: callsign + hex
+  for 133 of 140 arrivals and 123 of 132 departures; of the 125 board arrivals we matched, 116 the same, 2 without, 1 wrong (6H582 given
+  6H998's 4X-ABS); of our 6 arrivals not found on their callsign it named 4 (TO3456 TVF85AD, TO3458 TVF45QT, W62329 WZZ4284, U8465 CYF465),
+  not BZ443 nor 4L101. Callsign and hex appear about at take-off (live tracking): 17 of 120 of the next day's arrivals had one, no Wizz
+  flight; nearly all due within 2 h. So it finds missed arrivals in the air, not the board ahead (polling TLV every 2 h + Haifa every 4 h
+  would be ~250 units a week). It also gives Haifa's board (LLHA), which data.gov.il does not: HFA762 is E2 762 Thessaloniki -> Haifa,
+  4X-IHD 739603, due 17:10, landed 17:38 after its 60 min of circling.
 - **airplanes.live** became feeder-only in 2026 and returns **HTTP 403**. Do not make it a
   default or add it as a provider unless the owner becomes a feeder.
 - **HTTP 401 / 403 from a provider** pauses its lookups `TRACE_REFUSED_S` (30 min), doubling up to 6 h while it goes on
