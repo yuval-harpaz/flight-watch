@@ -33,6 +33,8 @@ def main() -> None:
     p.add_argument("--route", default="", metavar="CALLSIGN=ICAO-ICAO")
     p.add_argument("--route-text", default="", help="the page's heading, e.g. DXB -> TLV")
     p.add_argument("--standing-data", default="standing-data")
+    p.add_argument("--source", default="adsb.lol daily archive (github.com/adsblol/globe_history, ODbL)",
+                   help="the flight data's credit, e.g. ADS-B Exchange (globe.adsbexchange.com) for its trace_full")
     a = p.parse_args()
     with open(a.trace) as f:
         tr = json.load(f)
@@ -51,7 +53,7 @@ def main() -> None:
     meta = {"name": a.title, "airport": "XXX", "airport_coords": [ap[1][1], ap[1][2]] if ap else [events[0]["lat"], events[0]["lon"]],
             "date": datetime.fromtimestamp(day, timezone.utc).strftime("%Y-%m-%d"), "start": start, "end": end, "radius": 250,
             "focus": [hexid], "step": 0,
-            "source": "adsb.lol daily archive (github.com/adsblol/globe_history, ODbL)",
+            "source": a.source,
             "point_fields": ["t", "lat", "lon", "alt", "gs", "track", "vrate", "flight", "squawk", "emergency", "category"],
             "route_overrides": dict([a.route.split("=")]) if a.route else {}, "events": events}
     fixture = {"meta": meta, "aircraft": {hexid: {"r": tr.get("r"), "t": tr.get("t"), "points": pts}}}
